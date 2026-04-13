@@ -5,13 +5,117 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>智能班级座位表生成工具</title>
   <!-- Tailwind CSS v3 -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/tailwindcss@3.4.1/dist/tailwind.min.js"></script>
   <!-- Font Awesome -->
-  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
   <!-- SheetJS for Excel file generation -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <!-- html2canvas for image export -->
-  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- 兜底样式：Tailwind/CDN 加载失败时启用，Tailwind 加载完成后自动隐藏 -->
+  <style id="fallback-css">
+    *, *::before, *::after { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; background: #f9fafb; margin: 0; min-height: 100vh; color: #1f2937; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+    header { background: white; box-shadow: 0 1px 2px rgba(0,0,0,0.05); position: sticky; top: 0; z-index: 40; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
+    h1 { font-size: 20px; font-weight: 700; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+    .btn-primary { background: #3b82f6; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+    .btn-secondary { background: #64748b; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+    .btn-success { background: #22c55e; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 14px; width: 100%; }
+    .btn-danger { background: #ef4444; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+    .btn-warning { background: #f59e0b; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+    main { padding: 24px 16px; }
+    .panel { background: white; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); padding: 16px; margin-bottom: 16px; }
+    .panel-title { font-size: 15px; font-weight: 600; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid #e5e7eb; display: flex; align-items: center; }
+    .form-label { font-size: 13px; font-weight: 500; color: #374151; margin-bottom: 4px; display: block; }
+    .form-group { margin-bottom: 12px; }
+    .input-field { width: 100%; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; }
+    .upload-area { display: block; padding: 16px; text-align: center; cursor: pointer; }
+    .upload-area:hover { border-color: #3b82f6; background: #eff6ff; }
+    .seat { min-width: 64px; min-height: 64px; border: 1px solid #d1d5db; border-radius: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; cursor: pointer; background: white; }
+    .seat:hover { background: #eff6ff; }
+    .seat-platform { background: #fef3c7; border-color: #f59e0b; }
+    .seat-name { font-weight: 600; font-size: 14px; }
+    .seat-seatnum { font-size: 11px; color: #9ca3af; }
+    .seat-tags { font-size: 10px; color: #6b7280; }
+    .tag { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 500; margin: 1px; }
+    .tag-blue { background: #dbeafe; color: #1d4ed8; }
+    .tag-green { background: #d1fae5; color: #047857; }
+    .tag-yellow { background: #fef3c7; color: #b45309; }
+    .tag-cyan { background: #cffafe; color: #0e7490; }
+    .tag-pink { background: #fce7f3; color: #be185d; }
+    .tag-purple { background: #ede9fe; color: #6d28d9; }
+    .tag-red { background: #fee2e2; color: #b91c1c; }
+    .seat-grid { display: grid; gap: 8px; }
+    .fixed { position: fixed; }
+    .top-4 { top: 16px; }
+    .right-4 { right: 16px; }
+    .z-50 { z-index: 50; }
+    .hidden { display: none; }
+    .bg-white { background: white; }
+    .shadow-lg { box-shadow: 0 10px 15px rgba(0,0,0,0.1); }
+    .rounded-md { border-radius: 6px; }
+    .p-4 { padding: 16px; }
+    .text-sm { font-size: 14px; }
+    .mr-3 { margin-right: 12px; }
+    .text-xl { font-size: 20px; }
+    .text-green-500 { color: #22c55e; }
+    .text-red-500 { color: #ef4444; }
+    .text-gray-400 { color: #9ca3af; }
+    .text-gray-500 { color: #6b7280; }
+    .text-xs { font-size: 11px; }
+    .mb-2 { margin-bottom: 8px; }
+    .mt-1 { margin-top: 4px; }
+    .flex { display: flex; }
+    .items-center { align-items: center; }
+    .justify-center { justify-content: center; }
+    .space-x-2 > * + * { margin-left: 8px; }
+    .student-card { padding: 8px 12px; border-bottom: 1px solid #f3f4f6; display: flex; justify-content: space-between; align-items: center; }
+    .student-card:last-child { border-bottom: none; }
+    .student-name { font-weight: 600; }
+    .student-info { font-size: 12px; color: #6b7280; }
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100; display: flex; align-items: center; justify-content: center; }
+    .modal-content { background: white; border-radius: 8px; padding: 24px; max-width: 500px; width: 90%; max-height: 80vh; overflow-y: auto; }
+    .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 16px; }
+    .modal-close { float: right; cursor: pointer; font-size: 20px; color: #9ca3af; }
+    .modal-close:hover { color: #374151; }
+    .history-item { padding: 12px; border-bottom: 1px solid #e5e7eb; cursor: pointer; }
+    .history-item:hover { background: #f9fafb; }
+    .constraint-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .constraint-table th, .constraint-table td { padding: 6px 8px; border: 1px solid #e5e7eb; text-align: left; }
+    .constraint-table th { background: #f9fafb; font-weight: 600; }
+    .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; padding: 8px 0; }
+    .legend-item { display: flex; align-items: center; gap: 4px; }
+    .legend-swatch { width: 16px; height: 16px; border-radius: 4px; border: 1px solid #d1d5db; }
+    .empty-state { padding: 48px; text-align: center; color: #9ca3af; }
+    .empty-state i { font-size: 48px; margin-bottom: 16px; }
+    .grid { display: grid; }
+    .grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    @media (max-width: 768px) {
+      .seat { min-width: 48px; min-height: 48px; font-size: 11px; }
+      .seat-name { font-size: 11px; }
+      .seat-seatnum { font-size: 9px; }
+      h1 { max-width: 120px; font-size: 14px; }
+      .btn-primary, .btn-secondary { padding: 4px 8px; font-size: 11px; }
+    }
+    @media print {
+      body * { visibility: hidden; }
+      #seatingChart, #seatingChart * { visibility: visible; }
+      #seatingChart { position: absolute; left: 0; top: 0; width: 100%; }
+      .no-print { display: none !important; }
+    }
+  </style>
+  <script>
+    // Tailwind 加载完成后隐藏兜底 CSS（不删除，保持兼容性）
+    window.addEventListener('load', function() {
+      setTimeout(function() {
+        var fallback = document.getElementById('fallback-css');
+        if (fallback && document.documentElement.classList.contains('tailwind')) {
+          fallback.disabled = true;
+        }
+      }, 2000); // 等待 Tailwind 处理完成
+    });
+  </script>
   <!-- 统一的 Tailwind 配置 -->
   <script>
     tailwind.config = {
@@ -157,17 +261,12 @@
             <button id="downloadTemplateBtn" class="btn-secondary w-full flex items-center justify-center">
               <i class="fa fa-download mr-1"></i> 下载学生名单模板
             </button>
-            <div class="border-2 border-dashed border-gray-300 rounded-md p-4 text-center cursor-pointer hover:border-primary transition-all-300" id="uploadArea">
+            <label id="uploadArea" class="upload-area border-2 border-dashed border-gray-300 rounded-md p-4 text-center cursor-pointer hover:border-primary transition-all-300 block">
               <i class="fa fa-cloud-upload text-3xl text-gray-400 mb-2"></i>
-              <p class="text-sm text-gray-500">点击或拖拽上传学生名单文件</p>
-              <p class="text-xs text-gray-400 mt-1">支持 Excel、CSV、TXT、JSON 格式</p>
+              <p class="text-sm text-gray-500">点击上传学生名单</p>
+              <p class="text-xs text-gray-400 mt-1">支持 Excel、CSV、TXT、JSON</p>
               <input type="file" id="fileInput" class="hidden" accept=".xlsx,.csv,.txt,.json">
-            </div>
-            <!-- 移动端专用上传按钮 -->
-            <button id="mobileUploadBtn" class="btn-primary w-full flex items-center justify-center mt-2 md:hidden">
-              <i class="fa fa-upload mr-1"></i> 选择学生名单文件
-            </button>
-            <input type="file" id="mobileFileInput" class="hidden" accept=".xlsx,.csv,.txt,.json">
+            </label>
             <div id="fileInfo" class="hidden">
               <div class="flex items-center justify-between bg-gray-100 p-2 rounded-md">
                 <div class="flex items-center">
@@ -671,8 +770,6 @@
     const cancelExport = document.getElementById('cancelExport');
     const confirmExport = document.getElementById('confirmExport');
     const downloadTemplateBtn = document.getElementById('downloadTemplateBtn');
-    const mobileUploadBtn = document.getElementById('mobileUploadBtn');
-    const mobileFileInput = document.getElementById('mobileFileInput');
     const toast = document.getElementById('toast');
     const toastIcon = document.getElementById('toastIcon');
     const toastMessage = document.getElementById('toastMessage');
@@ -707,8 +804,12 @@
 
     // ==================== 初始化 ====================
     function init() {
-      // 文件上传处理
-      uploadArea.addEventListener('click', () => fileInput.click());
+      // 文件上传处理 - label 包裹 input，无需 click() 触发
+      fileInput.addEventListener('change', () => {
+        if (fileInput.files.length) {
+          handleFile(fileInput.files[0]);
+        }
+      });
       uploadArea.addEventListener('dragover', (e) => {
         e.preventDefault();
         uploadArea.classList.add('border-primary', 'bg-blue-50');
@@ -721,11 +822,6 @@
         uploadArea.classList.remove('border-primary', 'bg-blue-50');
         if (e.dataTransfer.files.length) {
           handleFile(e.dataTransfer.files[0]);
-        }
-      });
-      fileInput.addEventListener('change', () => {
-        if (fileInput.files.length) {
-          handleFile(fileInput.files[0]);
         }
       });
       removeFileBtn.addEventListener('click', clearFile);
@@ -751,13 +847,6 @@
 
       // 下载模板按钮
       downloadTemplateBtn.addEventListener('click', downloadTemplate);
-      // 移动端上传按钮
-      mobileUploadBtn.addEventListener('click', () => mobileFileInput.click());
-      mobileFileInput.addEventListener('change', () => {
-        if (mobileFileInput.files.length) {
-          handleFile(mobileFileInput.files[0]);
-        }
-      });
 
       // 多因素权重滑块
       ['weightHeight', 'weightVision', 'weightScore', 'weightGender'].forEach(id => {
