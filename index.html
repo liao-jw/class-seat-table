@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+﻿﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
@@ -146,12 +146,12 @@
             <button id="downloadTemplateBtn" class="btn-secondary w-full flex items-center justify-center">
               <i class="fa fa-download mr-1"></i> 下载学生名单模板
             </button>
-            <label for="fileInput" class="border-2 border-dashed border-gray-300 rounded-md p-4 text-center cursor-pointer hover:border-primary transition-all-300 block" id="uploadArea">
+            <div class="border-2 border-dashed border-gray-300 rounded-md p-4 text-center cursor-pointer hover:border-primary transition-all-300" id="uploadArea">
               <i class="fa fa-cloud-upload text-3xl text-gray-400 mb-2"></i>
               <p class="text-sm text-gray-500">点击或拖拽上传学生名单文件</p>
               <p class="text-xs text-gray-400 mt-1">支持 Excel、CSV、TXT、JSON 格式</p>
-            </label>
-            <input type="file" id="fileInput" class="hidden" accept=".xlsx,.csv,.txt,.json">
+              <input type="file" id="fileInput" class="hidden" accept=".xlsx,.csv,.txt,.json">
+            </div>
             <div id="fileInfo" class="hidden">
               <div class="flex items-center justify-between bg-gray-100 p-2 rounded-md">
                 <div class="flex items-center">
@@ -689,7 +689,8 @@
 
     // ==================== 初始化 ====================
     function init() {
-      // 文件上传处理（uploadArea 已是 <label>，点击自动触发 fileInput，无需手动绑定 click）
+      // 文件上传处理
+      uploadArea.addEventListener('click', () => fileInput.click());
       uploadArea.addEventListener('dragover', (e) => {
         e.preventDefault();
         uploadArea.classList.add('border-primary', 'bg-blue-50');
@@ -784,63 +785,14 @@
         document.getElementById('conflictModal').classList.add('hidden');
       });
 
-      // 弹窗点击背景关闭
-      const modals = ['exportModal', 'tagModal', 'conflictModal', 'historyModal'];
-      modals.forEach(modalId => {
-        const modal = document.getElementById(modalId);
-        modal.addEventListener('click', (e) => {
-          if (e.target === modal) {
-            modal.classList.add('hidden');
-          }
-        });
-      });
-
-      // Escape 键关闭所有弹窗
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-          modals.forEach(modalId => {
-            document.getElementById(modalId).classList.add('hidden');
-          });
-        }
-        // Ctrl+Z 撤销
-        if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
-          e.preventDefault();
-          undo();
-        }
-        // Ctrl+Shift+Z 或 Ctrl+Y 重做
-        if (((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'Z') || 
-            ((e.ctrlKey || e.metaKey) && e.key === 'y')) {
-          e.preventDefault();
-          redo();
-        }
-      });
-
       // 初始化标签选项
       initTagOptions();
     }
 
-    // ==================== 提示消息（防重叠队列版） ====================
-    const toastQueue = [];
-    let toastTimer = null;
-    let toastVisible = false;
-
+    // ==================== 提示消息 ====================
     function showToast(message, type = 'success', duration = 3000) {
-      // 将消息加入队列
-      toastQueue.push({ message, type, duration });
-      if (!toastVisible) {
-        _showNextToast();
-      }
-    }
-
-    function _showNextToast() {
-      if (toastQueue.length === 0) {
-        toastVisible = false;
-        return;
-      }
-      toastVisible = true;
-      const { message, type, duration } = toastQueue.shift();
-      
       toastMessage.textContent = message;
+      
       toast.classList.remove('border-l-4', 'border-green-500', 'border-red-500', 'border-yellow-500', 'border-blue-500');
       
       if (type === 'success') {
@@ -859,11 +811,8 @@
       
       toast.classList.remove('translate-x-full');
       
-      if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
+      setTimeout(() => {
         toast.classList.add('translate-x-full');
-        // 等待退场动画完成后再显示下一条
-        setTimeout(_showNextToast, 320);
       }, duration);
     }
 
@@ -994,38 +943,10 @@
               return;
             }
             
-            /**
-             * 标准CSV字段解析：支持 "字段,含,逗号" 的引号包裹形式
-             */
-            function parseCSVLine(line) {
-              const result = [];
-              let current = '';
-              let inQuotes = false;
-              for (let i = 0; i < line.length; i++) {
-                const ch = line[i];
-                if (ch === '"') {
-                  if (inQuotes && line[i + 1] === '"') {
-                    // 转义的双引号
-                    current += '"';
-                    i++;
-                  } else {
-                    inQuotes = !inQuotes;
-                  }
-                } else if (ch === ',' && !inQuotes) {
-                  result.push(current.trim());
-                  current = '';
-                } else {
-                  current += ch;
-                }
-              }
-              result.push(current.trim());
-              return result;
-            }
-            
-            const headers = parseCSVLine(lines[0]).map(h => h.replace(/^["']|["']$/g, ''));
+            const headers = lines[0].split(',').map(h => h.trim().replace(/^["']|["']$/g, ''));
             
             const importedStudents = lines.slice(1).map((line, index) => {
-              const values = parseCSVLine(line).map(v => v.replace(/^["']|["']$/g, ''));
+              const values = line.split(',').map(v => v.trim().replace(/^["']|["']$/g, ''));
               return {
                 id: index + 1,
                 name: values[headers.indexOf('姓名')] || values[headers.indexOf('name')] || '',
@@ -1459,11 +1380,9 @@
 
 
     // ==================== 排座算法 ====================
-    // 注意：以下4个函数（multiFactorSeating, balancedScoreSeating, genderInterleaveSeating, assignToGrid）
-    // 为历史遗留代码，当前实际使用的是 *WithPlatform 系列函数，这些函数不再被调用。
     
     /**
-     * 多因素加权排座算法（已废弃，使用 multiFactorSeatingWithPlatform）
+     * 多因素加权排座算法
      */
     function multiFactorSeating(students, rows, cols, weights) {
       const {
@@ -1479,7 +1398,7 @@
       
       for (let i = 0; i < rows; i++) {
         for (let j = 0; j < cols; j++) {
-          const key = `${i},${j}`; // 统一使用 0-indexed
+          const key = `${i+1},${j}`; // 注意：锁定的座位是从1开始的行号
           if (lockedSeats.has(key)) {
             const studentId = lockedSeats.get(key);
             const student = students.find(s => s.id === studentId);
@@ -1528,7 +1447,7 @@
       // 先分配视力有问题的学生到前排（从下往上）
       for (let i = rows - 1; i >= 0 && studentIndex < scoredStudents.length; i--) {
         for (let j = 0; j < cols && studentIndex < scoredStudents.length; j++) {
-          const key = `${i},${j}`; // 统一使用 0-indexed
+          const key = `${i+1},${j}`; // 注意：锁定的座位是从1开始的行号
           const student = scoredStudents[studentIndex];
           
           // 近视学生优先前排（靠近讲台）
@@ -1552,7 +1471,7 @@
         const endCol = i % 2 === 0 ? cols : -1;
         
         for (let j = startCol; j !== endCol; j += step) {
-          const key = `${i},${j}`; // 统一使用 0-indexed
+          const key = `${i+1},${j}`; // 注意：锁定的座位是从1开始的行号
           if (result[i][j] || lockedSeats.has(key)) continue; // 跳过已分配的座位和锁定的座位
           
           if (studentIndex < scoredStudents.length) {
@@ -1566,7 +1485,7 @@
     }
 
     /**
-     * 成绩均衡分配算法 - 优差生搭配（已废弃，使用 balancedScoreSeatingWithPlatform）
+     * 成绩均衡分配算法 - 优差生搭配
      */
     function balancedScoreSeating(students, rows, cols) {
       // 1. 首先处理锁定的座位
@@ -1575,7 +1494,7 @@
       
       for (let i = 0; i < rows; i++) {
         for (let j = 0; j < cols; j++) {
-          const key = `${i},${j}`; // 统一使用 0-indexed
+          const key = `${i+1},${j}`; // 注意：锁定的座位是从1开始的行号
           if (lockedSeats.has(key)) {
             const studentId = lockedSeats.get(key);
             const student = students.find(s => s.id === studentId);
@@ -1614,7 +1533,7 @@
         let zoneIndex = 0;
         for (let i = zone.rows[1] - 1; i >= zone.rows[0] && zoneIndex < zone.students.length; i--) {
           for (let j = zone.cols[0]; j < zone.cols[1] && zoneIndex < zone.students.length; j++) {
-            const key = `${i},${j}`; // 统一使用 0-indexed
+            const key = `${i+1},${j}`; // 注意：锁定的座位是从1开始的行号
             if (!result[i][j] && !lockedSeats.has(key)) {
               result[i][j] = zone.students[zoneIndex];
               zoneIndex++;
@@ -1627,7 +1546,7 @@
     }
 
     /**
-     * 性别穿插排列 - 确保男女交替（已废弃，使用 genderInterleaveSeatingWithPlatform）
+     * 性别穿插排列 - 确保男女交替
      */
     function genderInterleaveSeating(students, rows, cols) {
       // 1. 首先处理锁定的座位
@@ -1636,7 +1555,7 @@
       
       for (let i = 0; i < rows; i++) {
         for (let j = 0; j < cols; j++) {
-          const key = `${i},${j}`; // 统一使用 0-indexed
+          const key = `${i+1},${j}`; // 注意：锁定的座位是从1开始的行号
           if (lockedSeats.has(key)) {
             const studentId = lockedSeats.get(key);
             const student = students.find(s => s.id === studentId);
@@ -1661,7 +1580,7 @@
       // 3. 分配剩余的学生（从下往上）
       for (let i = rows - 1; i >= 0; i--) {
         for (let j = 0; j < cols; j++) {
-          const key = `${i},${j}`; // 统一使用 0-indexed
+          const key = `${i+1},${j}`; // 注意：锁定的座位是从1开始的行号
           if (!result[i][j] && !lockedSeats.has(key)) {
             // 根据位置决定性别（棋盘式分布）
             const shouldBeBoy = (i + j) % 2 === 0;
@@ -1787,24 +1706,15 @@
             genderInterleaveSeatingWithPlatform(studentsToAssign, tempChart, rows, cols, platformRowIndex, platformWidth, startCol);
             break;
             
-          case 'multiFactor': {
-            const rawWeights = {
-              heightWeight: parseInt(document.getElementById('weightHeight').value),
-              visionWeight: parseInt(document.getElementById('weightVision').value),
-              scoreWeight: parseInt(document.getElementById('weightScore').value),
-              genderWeight: parseInt(document.getElementById('weightGender').value)
+          case 'multiFactor':
+            const weights = {
+              heightWeight: parseInt(document.getElementById('weightHeight').value) / 100,
+              visionWeight: parseInt(document.getElementById('weightVision').value) / 100,
+              scoreWeight: parseInt(document.getElementById('weightScore').value) / 100,
+              genderWeight: parseInt(document.getElementById('weightGender').value) / 100
             };
-            // 归一化权重，避免总权重不为100时比例失真
-            const totalWeight = rawWeights.heightWeight + rawWeights.visionWeight + rawWeights.scoreWeight + rawWeights.genderWeight;
-            const weights = totalWeight > 0 ? {
-              heightWeight: rawWeights.heightWeight / totalWeight,
-              visionWeight: rawWeights.visionWeight / totalWeight,
-              scoreWeight: rawWeights.scoreWeight / totalWeight,
-              genderWeight: rawWeights.genderWeight / totalWeight
-            } : { heightWeight: 0.25, visionWeight: 0.25, scoreWeight: 0.25, genderWeight: 0.25 };
             multiFactorSeatingWithPlatform(studentsToAssign, tempChart, rows, cols, weights, platformRowIndex, platformWidth, startCol);
             break;
-          }
         }
         
         // 设置最终座位表
@@ -2255,87 +2165,9 @@
     }
 
     /**
-     * 检查座位约束冲突（性能优化版）
-     * 在渲染前统一计算所有冲突状态，避免每个座位都遍历整个 seatingChart
-     * 原来是 O(rows² × cols²)，现在是 O(约束数 × rows × cols)
+     * 检查座位是否可以放置指定学生
      */
-    function buildConflictCache() {
-      const cache = {}; // key: "row,col" -> 'together' | 'apart' | null
-      
-      if (!seatingChart || seatingChart.length === 0) return cache;
-      
-      // 先建立 studentId -> {row, col} 的查找表
-      const posMap = {};
-      for (let i = 0; i < seatingChart.length; i++) {
-        for (let j = 0; j < seatingChart[i].length; j++) {
-          const s = seatingChart[i][j];
-          if (s && !s.isPlatform) {
-            posMap[s.id] = { row: i, col: j };
-          }
-        }
-      }
-      
-      // 检查"必须在一起"
-      seatingConstraints.mustTogether.forEach(pair => {
-        const pos1 = posMap[pair[0]];
-        const pos2 = posMap[pair[1]];
-        if (pos1 && pos2) {
-          const distance = Math.abs(pos1.row - pos2.row) + Math.abs(pos1.col - pos2.col);
-          if (distance > 1) {
-            cache[`${pos1.row},${pos1.col}`] = 'together';
-            cache[`${pos2.row},${pos2.col}`] = 'together';
-          }
-        }
-      });
-      
-      // 检查"必须分开"
-      seatingConstraints.mustApart.forEach(pair => {
-        const pos1 = posMap[pair[0]];
-        const pos2 = posMap[pair[1]];
-        if (pos1 && pos2) {
-          const distance = Math.abs(pos1.row - pos2.row) + Math.abs(pos1.col - pos2.col);
-          if (distance <= 1) {
-            cache[`${pos1.row},${pos1.col}`] = 'apart';
-            cache[`${pos2.row},${pos2.col}`] = 'apart';
-          }
-        }
-      });
-      
-      return cache;
-    }
-
-    /**
-     * 检查座位约束冲突（旧版，保留供外部调用，内部已改用 buildConflictCache）
-     */
-    function getSeatConflictStatus(row, col) {
-      const student = seatingChart[row][col];
-      if (!student || student.isPlatform) return null;
-      
-      // 检查是否与其他学生有约束冲突
-      for (let i = 0; i < seatingChart.length; i++) {
-        for (let j = 0; j < seatingChart[i].length; j++) {
-          const otherStudent = seatingChart[i][j];
-          if (otherStudent && otherStudent !== student && !otherStudent.isPlatform) {
-            // 检查必须坐在一起的约束
-            if (mustBeTogether(student.id, otherStudent.id)) {
-              const distance = Math.abs(row - i) + Math.abs(col - j);
-              if (distance > 1) {
-                return 'together'; // 必须在一起但没在一起
-              }
-            }
-            // 检查必须分开的约束
-            if (mustBeApart(student.id, otherStudent.id)) {
-              const distance = Math.abs(row - i) + Math.abs(col - j);
-              if (distance <= 1) {
-                return 'apart'; // 必须分开但在一起了
-              }
-            }
-          }
-        }
-      }
-      
-      return null; // 无冲突
-    }
+    function canPlaceStudent(student, row, col, result) {
       // 检查是否与相邻座位的学生有冲突
       const directions = [[-1, 0], [1, 0], [0, -1], [0, 1]]; // 上下左右
       
@@ -2358,7 +2190,7 @@
     }
 
     /**
-     * 将学生分配到网格（蛇形分配）（已废弃，实际使用 assignStudentsToChart）
+     * 将学生分配到网格（蛇形分配）
      */
     function assignToGrid(students, rows, cols) {
       const result = Array(rows).fill().map(() => Array(cols).fill(null));
@@ -2367,7 +2199,7 @@
       const lockedStudents = [];
       for (let i = 0; i < rows; i++) {
         for (let j = 0; j < cols; j++) {
-          const key = `${i},${j}`; // 统一使用 0-indexed
+          const key = `${i+1},${j}`; // 注意：锁定的座位是从1开始的行号
           if (lockedSeats.has(key)) {
             const studentId = lockedSeats.get(key);
             const student = students.find(s => s.id === studentId);
@@ -2433,7 +2265,7 @@
         const endCol = i % 2 === 0 ? cols : -1;
         
         for (let j = startCol; j !== endCol; j += step) {
-          const key = `${i},${j}`; // 统一使用 0-indexed
+          const key = `${i+1},${j}`; // 注意：锁定的座位是从1开始的行号
           if (!result[i][j] && !lockedSeats.has(key) && studentIndex < availableStudents.length) {
             // 找到可以放置的学生
             let placed = false;
@@ -2533,16 +2365,13 @@
       // 创建文档片段来减少DOM操作
       const fragment = document.createDocumentFragment();
       
-      // 渲染前统一计算冲突缓存（O(约束数 × n) 而不是 O(n²)）
-      const conflictCache = buildConflictCache();
-      
       // 创建座位
       for (let i = 0; i < rows; i++) {
         for (let j = 0; j < cols; j++) {
           const seat = document.createElement('div');
           const isLocked = lockedSeats.has(`${i},${j}`);
           const isSelected = selectedSeats.some(s => s.row === i && s.col === j);
-          const conflictStatus = conflictCache[`${i},${j}`] || null;
+          const conflictStatus = getSeatConflictStatus(i, j);
           
           let seatClass = `seat flex flex-col items-center justify-center rounded-md border p-2 transition-all-300 ${isSelected ? 'seat-selected' : ''} ${isLocked ? 'seat-locked' : ''}`;
           
@@ -2937,40 +2766,20 @@
     function rotateSeats(direction) {
       const rows = seatingChart.length;
       const cols = seatingChart[0].length;
-      const platformRowIndex = rows - 1; // 最后一行是讲台行
-      const newChart = seatingChart.map(row => row.map(cell => 
-        (cell && cell.isPlatform) ? cell : null  // 保留讲台占位，其余清空
-      ));
+      const newChart = Array(rows).fill().map(() => Array(cols).fill(null));
       
       switch(direction) {
         case 'left':
-          // 每行独立循环移位（跳过讲台行）
           for (let i = 0; i < rows; i++) {
-            if (i === platformRowIndex) continue; // 跳过讲台行
-            const lockedMap = {}; // col -> seat
             for (let j = 0; j < cols; j++) {
-              if (isSeatLocked(i, j)) {
-                lockedMap[j] = seatingChart[i][j];
-              }
-            }
-            // 收集可移动的学生，按原位置顺序
-            const movableSeats = [];
-            for (let j = 0; j < cols; j++) {
-              if (!isSeatLocked(i, j)) {
-                movableSeats.push(seatingChart[i][j]);
-              }
-            }
-            // 左移：把第一个移到末尾
-            if (movableSeats.length > 0) {
-              movableSeats.push(movableSeats.shift());
-            }
-            // 重新填回
-            let movableIdx = 0;
-            for (let j = 0; j < cols; j++) {
-              if (isSeatLocked(i, j)) {
-                newChart[i][j] = lockedMap[j];
+              const seat = seatingChart[i][j];
+              if (seat && seat.isPlatform) {
+                newChart[i][j] = seat;
+              } else if (!isSeatLocked(i, j)) {
+                const newCol = (j - 1 + cols) % cols;
+                newChart[i][newCol] = seat;
               } else {
-                newChart[i][j] = movableSeats[movableIdx++];
+                newChart[i][j] = seat;
               }
             }
           }
@@ -2978,75 +2787,47 @@
           
         case 'right':
           for (let i = 0; i < rows; i++) {
-            if (i === platformRowIndex) continue; // 跳过讲台行
-            const lockedMap = {};
             for (let j = 0; j < cols; j++) {
-              if (isSeatLocked(i, j)) lockedMap[j] = seatingChart[i][j];
-            }
-            const movableSeats = [];
-            for (let j = 0; j < cols; j++) {
-              if (!isSeatLocked(i, j)) movableSeats.push(seatingChart[i][j]);
-            }
-            // 右移：把最后一个移到开头
-            if (movableSeats.length > 0) movableSeats.unshift(movableSeats.pop());
-            let movableIdx = 0;
-            for (let j = 0; j < cols; j++) {
-              if (isSeatLocked(i, j)) {
-                newChart[i][j] = lockedMap[j];
+              const seat = seatingChart[i][j];
+              if (seat && seat.isPlatform) {
+                newChart[i][j] = seat;
+              } else if (!isSeatLocked(i, j)) {
+                const newCol = (j + 1) % cols;
+                newChart[i][newCol] = seat;
               } else {
-                newChart[i][j] = movableSeats[movableIdx++];
+                newChart[i][j] = seat;
               }
             }
           }
           break;
           
         case 'up':
-          // 上移：每列独立，跳过讲台行（讲台行不参与轮换）
-          for (let j = 0; j < cols; j++) {
-            const lockedMap = {};
-            // 只在普通行（0 到 rows-2）内进行轮换
-            const normalRows = rows - 1; // 不含讲台行
-            for (let i = 0; i < normalRows; i++) {
-              if (isSeatLocked(i, j)) lockedMap[i] = seatingChart[i][j];
-            }
-            const movableSeats = [];
-            for (let i = 0; i < normalRows; i++) {
-              if (!isSeatLocked(i, j)) movableSeats.push(seatingChart[i][j]);
-            }
-            // 上移：把第一个移到末尾
-            if (movableSeats.length > 0) movableSeats.push(movableSeats.shift());
-            let movableIdx = 0;
-            for (let i = 0; i < normalRows; i++) {
-              if (isSeatLocked(i, j)) {
-                newChart[i][j] = lockedMap[i];
+          for (let i = 0; i < rows; i++) {
+            for (let j = 0; j < cols; j++) {
+              const seat = seatingChart[i][j];
+              if (seat && seat.isPlatform) {
+                newChart[i][j] = seat;
+              } else if (!isSeatLocked(i, j)) {
+                const newRow = (i - 1 + rows) % rows;
+                newChart[newRow][j] = seat;
               } else {
-                newChart[i][j] = movableSeats[movableIdx++];
+                newChart[i][j] = seat;
               }
             }
-            // 保持讲台行不变（已在初始化时保留了讲台占位）
           }
           break;
           
         case 'down':
-          // 下移：每列独立，跳过讲台行
-          for (let j = 0; j < cols; j++) {
-            const lockedMap = {};
-            const normalRows = rows - 1;
-            for (let i = 0; i < normalRows; i++) {
-              if (isSeatLocked(i, j)) lockedMap[i] = seatingChart[i][j];
-            }
-            const movableSeats = [];
-            for (let i = 0; i < normalRows; i++) {
-              if (!isSeatLocked(i, j)) movableSeats.push(seatingChart[i][j]);
-            }
-            // 下移：把最后一个移到开头
-            if (movableSeats.length > 0) movableSeats.unshift(movableSeats.pop());
-            let movableIdx = 0;
-            for (let i = 0; i < normalRows; i++) {
-              if (isSeatLocked(i, j)) {
-                newChart[i][j] = lockedMap[i];
+          for (let i = 0; i < rows; i++) {
+            for (let j = 0; j < cols; j++) {
+              const seat = seatingChart[i][j];
+              if (seat && seat.isPlatform) {
+                newChart[i][j] = seat;
+              } else if (!isSeatLocked(i, j)) {
+                const newRow = (i + 1) % rows;
+                newChart[newRow][j] = seat;
               } else {
-                newChart[i][j] = movableSeats[movableIdx++];
+                newChart[i][j] = seat;
               }
             }
           }
@@ -3170,7 +2951,7 @@
       lockedSeats.clear();
       selectedSeats = [];
       seatingConstraints = { mustTogether: [], mustApart: [], fixedSeats: {} };
-      updateConstraintsTables();
+      updateConstraintsList();
       renderSeatingChart();
       showToast('已清除所有数据', 'info');
     }
@@ -3257,7 +3038,7 @@
         // 更新UI
         updateStudentList();
         updateConstraintSelects();
-        updateConstraintsTables();
+        updateConstraintsList();
         renderSeatingChart();
         
         // 关闭弹窗
@@ -3464,53 +3245,54 @@
     function downloadTemplate() {
       showLoading('正在生成模板...');
       
-      // 同步执行，避免 setTimeout 在移动端被浏览器阻止下载
-      const wb = XLSX.utils.book_new();
-      
-      const data = [
-        ['姓名', '学号', '性别', '身高(cm)', '成绩', '视力', '标签', '备注'],
-        ['张小明', '202301', '男', 165, 85, '正常', '班干部', '班长'],
-        ['李小红', '202302', '女', 160, 90, '轻度近视', '优等生', '学习委员'],
-        ['王强', '202303', '男', '', '', '正常', '', ''],
-        ['赵敏', '202304', '女', 158, 78, '近视', '需关注', ''],
-        ['刘洋', '202305', '男', 170, 92, '正常', '特长生', '体育委员'],
-        ['陈静', '202306', '女', 162, 88, '正常', '', '']
-      ];
-      
-      const ws = XLSX.utils.aoa_to_sheet(data);
-      
-      ws['!cols'] = [
-        { wch: 10 }, { wch: 10 }, { wch: 6 }, { wch: 10 }, 
-        { wch: 8 }, { wch: 10 }, { wch: 15 }, { wch: 15 }
-      ];
-      
-      XLSX.utils.book_append_sheet(wb, ws, '学生名单');
-      
-      // 添加说明工作表
-      const helpData = [
-        ['字段说明'],
-        [''],
-        ['姓名：学生姓名（必填）'],
-        ['学号：学生学号（必填）'],
-        ['性别：男/女'],
-        ['身高：学生身高，单位厘米'],
-        ['成绩：学生成绩，0-100分'],
-        ['视力：正常/轻度近视/近视/远视'],
-        ['标签：多个标签用逗号分隔，如：班干部,优等生'],
+      setTimeout(() => {
+        const wb = XLSX.utils.book_new();
+        
+        const data = [
+          ['姓名', '学号', '性别', '身高(cm)', '成绩', '视力', '标签', '备注'],
+          ['张小明', '202301', '男', 165, 85, '正常', '班干部', '班长'],
+          ['李小红', '202302', '女', 160, 90, '轻度近视', '优等生', '学习委员'],
+          ['王强', '202303', '男', '', '', '正常', '', ''],
+          ['赵敏', '202304', '女', 158, 78, '近视', '需关注', ''],
+          ['刘洋', '202305', '男', 170, 92, '正常', '特长生', '体育委员'],
+          ['陈静', '202306', '女', 162, 88, '正常', '', '']
+        ];
+        
+        const ws = XLSX.utils.aoa_to_sheet(data);
+        
+        ws['!cols'] = [
+          { wch: 10 }, { wch: 10 }, { wch: 6 }, { wch: 10 }, 
+          { wch: 8 }, { wch: 10 }, { wch: 15 }, { wch: 15 }
+        ];
+        
+        XLSX.utils.book_append_sheet(wb, ws, '学生名单');
+        
+        // 添加说明工作表
+        const helpData = [
+          ['字段说明'],
+          [''],
+          ['姓名：学生姓名（必填）'],
+          ['学号：学生学号（必填）'],
+          ['性别：男/女'],
+          ['身高：学生身高，单位厘米'],
+          ['成绩：学生成绩，0-100分'],
+          ['视力：正常/轻度近视/近视/远视'],
+          ['标签：多个标签用逗号分隔，如：班干部,优等生'],
           ['备注：任意备注信息'],
-        [''],
-        ['支持的标签：'],
-        ['近视、远视、听力障碍、优等生、需关注、班干部、特长生']
-      ];
-      
-      const helpWs = XLSX.utils.aoa_to_sheet(helpData);
-      helpWs['!cols'] = [{ wch: 60 }];
-      XLSX.utils.book_append_sheet(wb, helpWs, '使用说明');
-      
-      XLSX.writeFile(wb, '学生名单模板.xlsx');
-      
-      hideLoading();
-      showToast('模板下载成功', 'success');
+          [''],
+          ['支持的标签：'],
+          ['近视、远视、听力障碍、优等生、需关注、班干部、特长生']
+        ];
+        
+        const helpWs = XLSX.utils.aoa_to_sheet(helpData);
+        helpWs['!cols'] = [{ wch: 60 }];
+        XLSX.utils.book_append_sheet(wb, helpWs, '使用说明');
+        
+        XLSX.writeFile(wb, '学生名单模板.xlsx');
+        
+        hideLoading();
+        showToast('模板下载成功', 'success');
+      }, 500);
     }
 
     // ==================== 页面加载时恢复数据 ====================
@@ -3533,7 +3315,7 @@
           }
           if (data.constraints) {
             seatingConstraints = data.constraints;
-            updateConstraintsTables();
+            updateConstraintsList();
           }
           if (data.settings) {
             rowCount.value = data.settings.rows;
@@ -3582,10 +3364,10 @@
       clearHistoryBtn.addEventListener('click', clearHistory);
     }
 
-    // 初始化约束条件按钮事件（已在 init() 中绑定，此函数保留为空避免重复绑定）
+    // 初始化约束条件按钮事件
     function initConstraintButtons() {
-      // 注意：addMustTogetherBtn 和 addMustApartBtn 的事件已在 init() 中绑定
-      // 此处不再重复绑定，避免每次点击触发两次
+      document.getElementById('addMustTogetherBtn').addEventListener('click', addMustTogether);
+      document.getElementById('addMustApartBtn').addEventListener('click', addMustApart);
     }
 
     // 初始化
